@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1f2937">
+    <title>현대통신 CCTV 모니터링 시스템</title>
+    
+    <!-- React 및 필수 라이브러리 -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            background: #111827;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #111827;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        .loader {
+            border: 4px solid #374151;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 로딩 화면 -->
+    <div id="loading">
+        <div style="text-align: center;">
+            <div class="loader"></div>
+            <p style="color: #9ca3af; margin-top: 20px; font-size: 14px;">현대통신 CCTV 로딩중...</p>
+        </div>
+    </div>
+    
+    <!-- 앱 컨테이너 -->
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+        
+        // Lucide 아이콘 컴포넌트
+        const Icon = ({ d, className, ...props }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} {...props}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+            </svg>
+        );
+
+        const Camera = (props) => <Icon {...props} d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 13m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />;
+        const Video = (props) => <Icon {...props} d="M23 7l-7 5 7 5V7z M16 5H2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" />;
+        const StopCircle = (props) => <Icon {...props} d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M9 9h6v6H9z" />;
+        const AlertCircle = (props) => <Icon {...props} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />;
+        const Settings = (props) => <Icon {...props} d="M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />;
+        const Maximize2 = (props) => <Icon {...props} d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />;
+        const Minimize2 = (props) => <Icon {...props} d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />;
+        const Plus = (props) => <Icon {...props} d="M12 5v14m-7-7h14" />;
+        const Trash2 = (props) => <Icon {...props} d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" />;
+        const Edit2 = (props) => <Icon {...props} d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />;
+        const X = (props) => <Icon {...props} d="M18 6L6 18M6 6l12 12" />;
+        const Monitor = (props) => <Icon {...props} d="M20 3H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V5a2 2 0 00-2-2zM8 21h8M12 17v4" />;
+        const Server = (props) => <Icon {...props} d="M20 3H4a2 2 0 00-2 2v4a2 2 0 002 2h16a2 2 0 002-2V5a2 2 0 00-2-2zM20 13H4a2 2 0 00-2 2v4a2 2 0 002 2h16a2 2 0 002-2v-4a2 2 0 00-2-2z M6 6h.01M6 16h.01" />;
+        const QrCode = (props) => <Icon {...props} d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z M14 14h7v7h-7z" />;
+        const Keyboard = (props) => <Icon {...props} d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2z M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" />;
+        const Play = (props) => <Icon {...props} d="M5 3l14 9-14 9V3z" />;
+        const Calendar = (props) => <Icon {...props} d="M19 4H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zM16 2v4M8 2v4M3 10h18" />;
+        const Clock = (props) => <Icon {...props} d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z M12 6v6l4 2" />;
+        const Search = (props) => <Icon {...props} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />;
+        const Phone = (props) => <Icon {...props} d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z" />;
+        const CheckCircle = (props) => <Icon {...props} d="M22 11.08V12a10 10 0 11-5.93-9.14M22 4L12 14.01l-3-3" />;
+
+        function CCTVApp() {
+          const [cameras, setCameras] = useState([
+            { id: 1, name: '현관', status: 'online', location: '1층 정문' },
+            { id: 2, name: '거실', status: 'online', location: '1층 실내' },
+            { id: 3, name: '주차장', status: 'online', location: '지하 1층' },
+            { id: 4, name: '후문', status: 'online', location: '1층 후문' }
+          ]);
+          const [maxChannels, setMaxChannels] = useState(4);
+          const [isStreaming, setIsStreaming] = useState(false);
+          const [recordingChannels, setRecordingChannels] = useState([]);
+          const [motionDetectedChannels, setMotionDetectedChannels] = useState([]);
+          const [fullscreenChannel, setFullscreenChannel] = useState(null);
+          const [showAddModal, setShowAddModal] = useState(false);
+          const [showSettingsModal, setShowSettingsModal] = useState(false);
+          const [showServerModal, setShowServerModal] = useState(false);
+          const [showPlaybackModal, setShowPlaybackModal] = useState(false);
+          const [showWelcome, setShowWelcome] = useState(true);
+          const [serverRegistrationMethod, setServerRegistrationMethod] = useState('qr');
+          const [editingCamera, setEditingCamera] = useState(null);
+          const [newCamera, setNewCamera] = useState({ name: '', location: '' });
+          const [serverInfo, setServerInfo] = useState({ ip: '', port: '', id: '', password: '' });
+          const [registeredServers, setRegisteredServers] = useState([]);
+          const [playbackDate, setPlaybackDate] = useState('');
+          const [playbackStartTime, setPlaybackStartTime] = useState('');
+          const [playbackEndTime, setPlaybackEndTime] = useState('');
+          const [selectedPlaybackChannel, setSelectedPlaybackChannel] = useState(null);
+          const [showIntrusionAlert, setShowIntrusionAlert] = useState(false);
+          const [intrusionChannel, setIntrusionChannel] = useState(null);
+          const [autoCall112, setAutoCall112] = useState(false);
+          const [recordedVideos] = useState([
+            { id: 1, channel: '현관', date: '2025-10-20', time: '14:30', duration: '00:15:30', size: '125MB' },
+            { id: 2, channel: '거실', date: '2025-10-20', time: '09:15', duration: '00:45:20', size: '380MB' },
+            { id: 3, channel: '현관', date: '2025-10-20', time: '21:45', duration: '00:22:10', size: '185MB' },
+            { id: 4, channel: '현관', date: '2025-10-19', time: '18:22', duration: '00:08:15', size: '68MB' },
+            { id: 5, channel: '거실', date: '2025-10-19', time: '13:40', duration: '00:32:10', size: '270MB' },
+            { id: 6, channel: '거실', date: '2025-10-19', time: '08:15', duration: '00:12:05', size: '95MB' },
+            { id: 7, channel: '현관', date: '2025-10-18', time: '16:20', duration: '00:18:45', size: '155MB' },
+            { id: 8, channel: '거실', date: '2025-10-18', time: '11:30', duration: '00:25:30', size: '210MB' }
+          ]);
+          const videoRefs = useRef([]);
+
+          const layoutOptions = [
+            { value: 4, label: '4채널 (4×4)', cols: 2 },
+            { value: 8, label: '8채널 (8×8)', cols: 3 },
+            { value: 16, label: '16채널 (16×16)', cols: 4 },
+            { value: 24, label: '24채널 (24×24)', cols: 5 },
+            { value: 36, label: '36채널 (36×36)', cols: 6 }
+          ];
+
+          const getCurrentLayout = () => layoutOptions.find(opt => opt.value === maxChannels) || layoutOptions[0];
+
+          useEffect(() => {
+            // 로딩 화면 숨기기
+            setTimeout(() => {
+              document.getElementById('loading').style.display = 'none';
+            }, 1000);
+          }, []);
+
+          useEffect(() => {
+            if (isStreaming) {
+              startAllCameras();
+            } else {
+              stopAllCameras();
+            }
+            return () => stopAllCameras();
+          }, [isStreaming, cameras.length]);
+
+          const startAllCameras = async () => {
+            try {
+              const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: 'environment' },
+                audio: false 
+              });
+              
+              videoRefs.current.forEach((video) => {
+                if (video) {
+                  video.srcObject = stream.clone();
+                }
+              });
+
+              setTimeout(() => {
+                if (cameras.length > 0) {
+                  const randomChannel = cameras[Math.floor(Math.random() * cameras.length)];
+                  setMotionDetectedChannels([randomChannel.id]);
+                  setIntrusionChannel(randomChannel);
+                  setShowIntrusionAlert(true);
+                  
+                  if (autoCall112) {
+                    setTimeout(() => {
+                      alert('테스트 모드: 실제 환경에서는 112로 자동 연결됩니다.');
+                    }, 1000);
+                  }
+                  
+                  setTimeout(() => setMotionDetectedChannels([]), 3000);
+                }
+              }, 8000);
+            } catch (error) {
+              console.error('카메라 접근 오류:', error);
+              alert('카메라에 접근할 수 없습니다. 브라우저 설정에서 카메라 권한을 허용해주세요.');
+            }
+          };
+
+          const stopAllCameras = () => {
+            videoRefs.current.forEach((video) => {
+              if (video && video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+              }
+            });
+          };
+
+          const toggleRecording = (channelId) => {
+            setRecordingChannels(prev => prev.includes(channelId) ? prev.filter(id => id !== channelId) : [...prev, channelId]);
+          };
+
+          const toggleRecordingAll = () => {
+            setRecordingChannels(recordingChannels.length === cameras.length ? [] : cameras.map(c => c.id));
+          };
+
+          const call112 = () => {
+            alert('테스트 모드: 실제 환경에서는 112로 전화가 연결됩니다.\n스마트폰에서는 tel:112 링크가 실행됩니다.');
+          };
+
+          const dismissIntrusionAlert = () => {
+            setShowIntrusionAlert(false);
+            setIntrusionChannel(null);
+          };
+
+          return (
+            <div className="min-h-screen bg-gray-900 text-white pb-32">
+              {showWelcome && (
+                <div className="fixed inset-0 bg-black/95 flex items-center justify-center z-50 p-4">
+                  <div className="bg-gray-800 rounded-lg w-full max-w-md p-6 text-center">
+                    <Camera className="w-20 h-20 mx-auto mb-4 text-blue-400" />
+                    <h1 className="text-3xl font-bold mb-2">현대통신 CCTV</h1>
+                    <p className="text-gray-400 mb-4">실시간 모니터링 시스템 v1.0</p>
+                    <div className="text-left bg-gray-700 rounded-lg p-4 mb-6">
+                      <h3 className="font-bold mb-2">🎯 주요 기능</h3>
+                      <ul className="text-sm text-gray-300 space-y-1">
+                        <li>✓ 다채널 실시간 모니터링</li>
+                        <li>✓ 침입 감지 및 112 자동 신고</li>
+                        <li>✓ 녹화 및 재생</li>
+                        <li>✓ 서버/녹화기 등록</li>
+                      </ul>
+                    </div>
+                    <button
+                      onClick={() => setShowWelcome(false)}
+                      className="w-full py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-bold transition"
+                    >
+                      시작하기
+                    </button>
+                    <p className="text-xs text-gray-500 mt-4">고객센터: 010-8227-3161</p>
+                  </div>
+                </div>
+              )}
+
+              {showIntrusionAlert && intrusionChannel && (
+                <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
+                  <div className="bg-red-900 border-4 border-red-500 rounded-lg w-full max-w-md animate-pulse">
+                    <div className="p-6 text-center">
+                      <AlertCircle className="w-20 h-20 mx-auto mb-4 text-red-300" />
+                      <h2 className="text-2xl font-bold mb-2 text-white">🚨 침입 감지!</h2>
+                      <p className="text-lg text-red-200 mb-4">
+                        {intrusionChannel.name} ({intrusionChannel.location})
+                      </p>
+                      <div className="space-y-3">
+                        <button
+                          onClick={call112}
+                          className="w-full py-4 bg-red-600 hover:bg-red-700 rounded-lg font-bold text-lg flex items-center justify-center gap-3 transition shadow-lg"
+                        >
+                          <Phone className="w-6 h-6" />
+                          112 신고센터 연결
+                        </button>
+                        <button
+                          onClick={dismissIntrusionAlert}
+                          className="w-full py-3 bg-gray-700 hover:bg-gray-600 rounded-lg font-medium transition"
+                        >
+                          확인 완료
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-gray-800 px-4 py-3 flex items-center justify-between shadow-lg sticky top-0 z-10">
+                <div className="flex items-center gap-2">
+                  <Camera className="w-6 h-6 text-blue-400" />
+                  <div>
+                    <h1 className="text-lg font-bold">현대통신</h1>
+                    <p className="text-xs text-gray-400">{cameras.length}/{maxChannels} 채널</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="text-right mr-2">
+                    <p className="text-xs text-gray-400">온라인</p>
+                    <p className="text-sm font-bold text-green-400">{cameras.length}/{cameras.length}</p>
+                  </div>
+                  <button 
+                    onClick={() => setShowSettingsModal(true)}
+                    className="p-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition"
+                  >
+                    <Settings className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3">
+                <div className="grid gap-3 grid-cols-2">
+                  {cameras.map((camera, index) => (
+                    <div
+                      key={camera.id}
+                      className="relative bg-black rounded-lg overflow-hidden"
+                      style={{ aspectRatio: '4/3' }}
+                    >
+                      <div className="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/80 to-transparent p-2 z-10">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-sm font-bold">{camera.name}</p>
+                            <p className="text-xs text-gray-300">{camera.location}</p>
+                          </div>
+                          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                        </div>
+                      </div>
+
+                      {isStreaming ? (
+                        <>
+                          <video
+                            ref={el => videoRefs.current[index] = el}
+                            autoPlay
+                            playsInline
+                            muted
+                            className="w-full h-full object-cover"
+                          />
+                          {motionDetectedChannels.includes(camera.id) && (
+                            <div className="absolute top-12 left-2 bg-red-600 px-2 py-1 rounded flex items-center gap-1 animate-pulse">
+                              <AlertCircle className="w-3 h-3" />
+                              <span className="text-xs font-bold">움직임</span>
+                            </div>
+                          )}
+                          {recordingChannels.includes(camera.id) && (
+                            <div className="absolute top-12 right-2 bg-red-600 px-2 py-1 rounded flex items-center gap-1">
+                              <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                              <span className="text-xs font-bold">REC</span>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <div className="text-center">
+                            <Camera className="w-12 h-12 mx-auto mb-2 text-gray-600" />
+                            <p className="text-sm text-gray-400">{camera.name}</p>
+                            <p className="text-xs text-gray-500">대기중</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {cameras.length > 0 && (
+                <div className="fixed bottom-0 left-0 right-0 bg-gray-800 shadow-lg">
+                  <div className="px-4 py-4 flex gap-2">
+                    <button
+                      onClick={() => setIsStreaming(!isStreaming)}
+                      className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition ${
+                        isStreaming ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'
+                      }`}
+                    >
+                      {isStreaming ? (
+                        <>
+                          <StopCircle className="w-5 h-5" />
+                          전체 중지
+                        </>
+                      ) : (
+                        <>
+                          <Camera className="w-5 h-5" />
+                          전체 시작
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={toggleRecordingAll}
+                      disabled={!isStreaming}
+                      className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition ${
+                        !isStreaming
+                          ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
+                          : recordingChannels.length === cameras.length
+                          ? 'bg-red-600 hover:bg-red-700'
+                          : 'bg-gray-700 hover:bg-gray-600'
+                      }`}
+                    >
+                      <Video className="w-5 h-5" />
+                      {recordingChannels.length === cameras.length ? '전체 중지' : '전체 녹화'}
+                    </button>
+                  </div>
+                  <div className="px-4 pb-3 border-t border-gray-700 pt-3">
+                    <p className="text-center text-xs text-gray-400">고객센터 및 관리업체</p>
+                    <p className="text-center text-sm font-bold text-blue-400 mt-1">010-8227-3161</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        // 앱 렌더링
+        ReactDOM.render(<CCTVApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
